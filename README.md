@@ -1,24 +1,124 @@
 # opencode-desktop-prompt-enhancer
 
-OpenCode **Desktop** 的 GUI 插件(实验性通道):在会话输入框里把随手写的草稿,用**当前模型**增强成更清晰、更可执行的提示词。
+**English** | [简体中文](#简体中文)
 
-## 用法(v0.3.1)
+OpenCode **Desktop** GUI plugin (experimental channel): turn a rough draft in the session composer into a clearer, more actionable prompt using the **current model**.
 
-- **增强**:`/enhance` 命令或输入框上方「增强 / Enhance」按钮。
-  - 读当前草稿(纯文本,提及按 `@text` 读、附件不读)→ 用当前模型生成增强结果;
-  - **全自动替换**:模型返回后**直接写入输入框**,不再弹预览确认框;后悔可用 Toast 上的「撤销」按钮 / 「撤销」pill / `/enhance-undo` 一键恢复原文;
-  - **结构化输出**:改写结果固定为四段结构——`## Goal`(目标)/ `## Context`(上下文)/ `## Constraints`(约束)/ `## Output Requirements`(输出要求),便于 AI 高效解析;
-  - **会话绑定与送达**:增强全程绑定发起时的会话。若增强期间切走,结果**不会丢弃**,而是暂存绑定原会话;**切回原会话时自动写入输入框**并提示(带撤销按钮);绝不写进别的对话框;撤销同样校验会话;
-  - 替换成功后 Toast 带「撤销」按钮,或用 `/enhance-undo` 命令 / 输入框上方「撤销 / Undo」按钮恢复增强前的原文(仅最近一次,插件重载后清空)。
-- **语言控制**:输出语言跟随草稿(默认);设置存储里可选中文/英文。
-- **错误提示**:增强失败(API 失效/网络错误/格式异常等)时,Toast 会展示具体失败原因(如 `UnexpectedStatus: 502`),不再静默。
-- 空草稿 → 引导性提示(非报错);取不到当前模型 / 结果为空 → Toast 提示,草稿原样不动。生成中命令禁用。
-- **不自动发送**,发送仍由你。
+## Usage (v0.3.1)
+
+- **Enhance**: the `/enhance` command or the "Enhance / 增强" button above the composer.
+  - Reads the current draft (plain text; `@text` mentions are read, attachments are not) → generates an enhanced version with the current model;
+  - **Fully automatic replacement**: the model's result is **written straight into the composer** — no preview/confirm dialog. Regret it? One click on "Undo" in the toast, the "Undo" pill, or `/enhance-undo` restores the original text;
+  - **Structured output**: the result is always four sections — `## Goal` / `## Context` / `## Constraints` / `## Output Requirements` — so downstream AI can parse it efficiently;
+  - **Session binding & delivery**: the whole enhancement is bound to the session it was started in. If you switch away mid-enhancement the result is **not dropped** — it is parked, bound to the original session, and **written into the composer automatically when you switch back** (with an undo button). It never lands in another session's composer; undo validates the session too;
+  - After a successful replacement the toast carries an "Undo" button; `/enhance-undo` or the "Undo / 撤销" button above the composer restores the pre-enhancement text (most recent enhancement only, cleared on plugin reload).
+- **Language control**: output language follows the draft by default; Chinese/English selectable in settings storage.
+- **Error reporting**: on failure (API invalid / network error / malformed result, etc.) the toast shows the concrete reason (e.g. `UnexpectedStatus: 502`) instead of failing silently.
+- Empty draft → a gentle guidance toast (not an error); no current model or empty result → toast, draft untouched. The command is disabled while generating.
+- **Never auto-sends** — sending stays yours.
+
+## Requirements
+
+- OpenCode Desktop **2.2.6** (the desktop runtime provides `@opencode/plugin/gui`; types verified against 2.2.6).
+- The GUI plugin channel is still marked **experimental** in the 2.2 series and may shift between minor versions; build/mount against your local version.
+
+## Installation
+
+### Option 1: install straight from GitHub (recommended, ships prebuilt bundle)
+
+```sh
+opencode plugin add github:leotse28/opencode-desktop-prompt-enhancer
+```
+
+Or add it to the **global** `~/.config/opencode/opencode.json` (Desktop reads only this file):
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["github:leotse28/opencode-desktop-prompt-enhancer"]
+}
+```
+
+> Some older OpenCode V2 builds handle the `github:` spec unreliably; if installation fails, use Option 2.
+
+### Option 2: build from source
+
+```sh
+git clone https://github.com/leotse28/opencode-desktop-prompt-enhancer.git
+cd opencode-desktop-prompt-enhancer
+npm install       # install build dependencies
+npm run typecheck # type check
+npm run build     # produces dist/gui-experimental.cjs (single-file CommonJS, per the vite gui() preset)
+# after editing source: npm run dev (vite build --watch) — per the docs, the GUI reloads in every window on each rebuild
+```
+
+Then add the clone directory's **absolute path** to the `plugins` array in the global `~/.config/opencode/opencode.json`:
+
+```jsonc
+{ "plugins": ["C:/Users/BY/OpencodeProjects/opencode-desktop-prompt-enhancer"] }
+```
+
+Relative paths resolve against the config file's directory; absolute paths are used as-is. Changes should hot-reload per the docs; if the command doesn't appear, restart Desktop, or check load state/toggles/Reload under Settings > Extensions > Plugins.
+
+## Behavior boundaries (design trade-offs)
+
+- **Replaces the draft in place, never sends** — the decision stays with the user; since v0.3.1 replacement is fully automatic (no confirm dialog), undo is the safety net.
+- Reads/writes only the composer of the **currently routed session**; Home / drafts page / subagent sessions have no composer — reported honestly, never guessed.
+- **Cross-session delivery is in-memory**: switching away mid-enhancement parks the result in plugin memory, bound to the original session; switching back writes it automatically. Plugin reload / app restart clears the park (result lost then, same policy as the undo stack).
+- Enhancement calls the desktop's built-in server stateless generation endpoint (`experimental.generate.text`, args `{prompt, model}`) with the model from `composer.model()`; this endpoint is **experimental** and billed to your configured model/quota — cost is on you.
+- Draft and generated content live only in memory, never persisted; the only persisted setting is the language choice (the preview toggle was removed with fully automatic replacement).
+- Not done: multi-step undo history (most recent only), a settings UI, auto-enhance on session-switch events (the host exposes no switch-event subscription; today it is "deliver the result across sessions", not "auto-trigger on switch").
+
+## Version history
+
+| Version | Highlights |
+|---|---|
+| v0.3.1 | **Fully automatic replacement**: preview dialog removed, model result written straight into the composer; undo as the safety net |
+| v0.3.0 | **Cross-session delivery**: switch away mid-enhancement, result is parked and bound to the session, written back automatically on return |
+| v0.2.1 | Removed extra instructions; failure toast shows the concrete reason; session binding prevents mis-delivery; structured four-section output |
+| v0.2.0 | Undo enhancement, extra instructions, language control, empty-draft guidance |
+| v0.1.0 | First release: `/enhance` command + Enhance button, direct replacement |
+
+## Design record (ADR-lite)
+
+- Context/options: a server plugin exposing the enhancement endpoint over RPC, or the GUI calling the stateless generation endpoint directly.
+- Choice: GUI-only plugin, command-triggered, calling `experimental.generate.text` directly.
+- Consequences: no server surface; draft replaced in place but never sent; source edits require a rebuild (watch reloads); the API is experimental and version-coupled; model-failure feedback lives entirely in this directory.
+
+## Uninstall
+
+Remove this entry from the `plugins` array in `opencode.json`; delete the directory (keeping the source outside `.gitignore` is up to you).
+
+## Status (honest mode)
+
+- v0.3.1: type check, build, unit tests (17 assertions), and i18n key-consistency check all pass; real Desktop rendering/toast/model calls/cross-session delivery are **not machine-tested** — no GUI automation available, needs manual acceptance.
+- Before loading a local plugin, please confirm your Desktop build does **not** reject third-party GUI plugins (check Extensions > Plugins status in settings).
+
+---
+
+## 简体中文
+
+**简体中文** | [English](#opencode-desktop-prompt-enhancer)
+
+OpenCode **Desktop** 的 GUI 插件（实验性通道）：在会话输入框里把随手写的草稿，用**当前模型**增强成更清晰、更可执行的提示词。
+
+## 用法（v0.3.1）
+
+- **增强**：`/enhance` 命令或输入框上方「增强 / Enhance」按钮。
+  - 读当前草稿（纯文本，提及按 `@text` 读、附件不读）→ 用当前模型生成增强结果；
+  - **全自动替换**：模型返回后**直接写入输入框**，不再弹预览确认框；后悔可用 Toast 上的「撤销」按钮 / 「撤销」pill / `/enhance-undo` 一键恢复原文；
+  - **结构化输出**：改写结果固定为四段结构——`## Goal`（目标）/ `## Context`（上下文）/ `## Constraints`（约束）/ `## Output Requirements`（输出要求），便于 AI 高效解析；
+  - **会话绑定与送达**：增强全程绑定发起时的会话。若增强期间切走，结果**不会丢弃**，而是暂存绑定原会话；**切回原会话时自动写入输入框**并提示（带撤销按钮）；绝不写进别的对话框；撤销同样校验会话；
+  - 替换成功后 Toast 带「撤销」按钮，或用 `/enhance-undo` 命令 / 输入框上方「撤销 / Undo」按钮恢复增强前的原文（仅最近一次，插件重载后清空）。
+- **语言控制**：输出语言跟随草稿（默认）；设置存储里可选中文/英文。
+- **错误提示**：增强失败（API 失效/网络错误/格式异常等）时，Toast 会展示具体失败原因（如 `UnexpectedStatus: 502`），不再静默。
+- 空草稿 → 引导性提示（非报错）；取不到当前模型 / 结果为空 → Toast 提示，草稿原样不动。生成中命令禁用。
+- **不自动发送**，发送仍由你。
 
 ## 要求
 
-- OpenCode Desktop **2.2.6**(桌面端运行时提供 `@opencode/plugin/gui`,类型按 2.2.6 核验过)。
-- GUI 插件通道在 2.2 系列仍标为 **experimental**,个别版本间形态可能变;构建/挂载按本机版本。
+- OpenCode Desktop **2.2.6**（桌面端运行时提供 `@opencode/plugin/gui`，类型按 2.2.6 核验过）。
+- GUI 插件通道在 2.2 系列仍标为 **experimental**，个别版本间形态可能变；构建/挂载按本机版本。
 
 ## 安装
 
@@ -46,48 +146,48 @@ git clone https://github.com/leotse28/opencode-desktop-prompt-enhancer.git
 cd opencode-desktop-prompt-enhancer
 npm install       # 装构建依赖
 npm run typecheck # 类型核查
-npm run build     # 产出 dist/gui-experimental.cjs(单文件 CommonJS,等 vite gui() 预设)
-# 改源码后:npm run dev (vite build --watch) —— 按文档,每次重建时 GUI 在各窗口重载
+npm run build     # 产出 dist/gui-experimental.cjs（单文件 CommonJS，等 vite gui() 预设）
+# 改源码后：npm run dev (vite build --watch) —— 按文档，每次重建时 GUI 在各窗口重载
 ```
 
-然后把克隆目录的**绝对路径**加进全局 `~/.config/opencode/opencode.json` 的 `plugins` 数组:
+然后把克隆目录的**绝对路径**加进全局 `~/.config/opencode/opencode.json` 的 `plugins` 数组：
 
 ```jsonc
 { "plugins": ["C:/Users/BY/OpencodeProjects/opencode-desktop-prompt-enhancer"] }
 ```
 
-相对路径按 config 文件所在目录解析,绝对路径直接可用。改动后按文档应自动重载;若命令没出现,重启 Desktop,或 Settings > Extensions > Plugins 里看加载状态/开关/Reload。
+相对路径按 config 文件所在目录解析，绝对路径直接可用。改动后按文档应自动重载；若命令没出现，重启 Desktop，或 Settings > Extensions > Plugins 里看加载状态/开关/Reload。
 
-## 行为边界(设计取舍)
+## 行为边界（设计取舍）
 
-- **草稿等位替换,但不发送** —— 决定权在用户;v0.3.1 起替换全自动(无确认框),撤销是后悔药。
-- 只读写**当前路由会话**的 composer;Home / 草稿页 / 子代理会话等无 composer 的情形读不到,如实报错不猜。
-- **跨会话送达是内存级**:增强期间切走时结果暂存在插件内存并绑定原会话,切回时自动写入;插件重载/应用重启后暂存清空(此时结果丢失,与撤销栈同策略)。
-- 增强走桌面自带 server 的无状态生成端(`experimental.generate.text`,入参 `{prompt, model}`),模型取 `composer.model()`;这条是 **experimental**,且用的是你配置的模型/额度——成本归属请自觉。
-- 草稿与生成内容只在内存中使用,不持久化;持久化的只有一项设置(语言选择;预览开关已随全自动替换移除)。
-- 未做:多次历史撤销(仅最近一次)、设置界面、切换会话事件的自动增强(宿主无切换事件订阅;当前是"增强结果跨会话送达",不是"切换时自动触发增强")。
+- **草稿等位替换，但不发送** —— 决定权在用户；v0.3.1 起替换全自动（无确认框），撤销是后悔药。
+- 只读写**当前路由会话**的 composer；Home / 草稿页 / 子代理会话等无 composer 的情形读不到，如实报错不猜。
+- **跨会话送达是内存级**：增强期间切走时结果暂存在插件内存并绑定原会话，切回时自动写入；插件重载/应用重启后暂存清空（此时结果丢失，与撤销栈同策略）。
+- 增强走桌面自带 server 的无状态生成端（`experimental.generate.text`，入参 `{prompt, model}`），模型取 `composer.model()`；这条是 **experimental**，且用的是你配置的模型/额度——成本归属请自觉。
+- 草稿与生成内容只在内存中使用，不持久化；持久化的只有一项设置（语言选择；预览开关已随全自动替换移除）。
+- 未做：多次历史撤销（仅最近一次）、设置界面、切换会话事件的自动增强（宿主无切换事件订阅；当前是"增强结果跨会话送达"，不是"切换时自动触发增强"）。
 
 ## 版本历史
 
 | 版本 | 要点 |
 |---|---|
-| v0.3.1 | **替换全自动**:移除预览确认框,模型返回直接写入输入框;撤销为后悔药 |
-| v0.3.0 | **跨会话送达**:增强期间切走,结果暂存绑定原会话,切回自动写入并提示 |
-| v0.2.1 | 移除附加指示;失败 toast 显示具体原因;会话绑定防错误投放;结构化四段输出 |
+| v0.3.1 | **替换全自动**：移除预览确认框，模型返回直接写入输入框；撤销为后悔药 |
+| v0.3.0 | **跨会话送达**：增强期间切走，结果暂存绑定原会话，切回自动写入并提示 |
+| v0.2.1 | 移除附加指示；失败 toast 显示具体原因；会话绑定防错误投放；结构化四段输出 |
 | v0.2.0 | 撤销增强、附加指示、语言控制、空草稿引导 |
-| v0.1.0 | 首版:/enhance 命令 + Enhance 按钮,直替换 |
+| v0.1.0 | 首版：/enhance 命令 + Enhance 按钮，直替换 |
 
-## 设计记录(ADR-lite)
+## 设计记录（ADR-lite）
 
-- 上下文/选项:server 插件 + RPC 暴露增强端点,或者 GUI 直接调无状态生成。
-- 选择:GUI-only 插件,Command 触发,直接 `experimental.generate.text`。
-- 后果:无 server 面;草稿等位替换但不发送;改源码要重建(watch 可重载);API experimental、版本耦定;改模型失败反馈方式等都只在本目录。
+- 上下文/选项：server 插件 + RPC 暴露增强端点，或者 GUI 直接调无状态生成。
+- 选择：GUI-only 插件，Command 触发，直接 `experimental.generate.text`。
+- 后果：无 server 面；草稿等位替换但不发送；改源码要重建（watch 可重载）；API experimental、版本耦定；改模型失败反馈方式等都只在本目录。
 
 ## 卸载
 
-`opencode.json` 的 `plugins` 数组删掉本项;删除目录即可(该目录在 `.gitignore` 之外由你决定是否留源码)。
+`opencode.json` 的 `plugins` 数组删掉本项；删除目录即可（该目录在 `.gitignore` 之外由你决定是否留源码）。
 
-## 状态(诚实模式)
+## 状态（诚实模式）
 
-- v0.3.1:类型检查、构建、单元测试(17 项断言)、i18n key 一致性检查均通过;Desktop 内真实渲染/Toast/模型调用/跨会话送达**未实测**——无 GUI 自动化手段,需人工验收。
-- 请确认你的 Desktop 构建在加载本地插件前**没有拒绝第三方 GUI 插件**(设置里看 Extensions > Plugins 状态)。
+- v0.3.1：类型检查、构建、单元测试（17 项断言）、i18n key 一致性检查均通过；Desktop 内真实渲染/Toast/模型调用/跨会话送达**未实测**——无 GUI 自动化手段，需人工验收。
+- 请确认你的 Desktop 构建在加载本地插件前**没有拒绝第三方 GUI 插件**（设置里看 Extensions > Plugins 状态）。
