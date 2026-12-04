@@ -1,8 +1,8 @@
 {
   "name": "opencode-desktop-prompt-enhancer",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
-  "description": "OpenCode Desktop GUI plugin: /enhance rewrites the current composer draft with the current model.",
+  "description": "OpenCode Desktop GUI prompt enhancer plus a server-side language-resolution guard for primary agents and subagents.",
   "keywords": [
     "opencode",
     "opencode-desktop",
@@ -11,12 +11,17 @@
   ],
   "type": "module",
   "exports": {
+    ".": "./dist/server.js",
+    "./server": "./dist/server.js",
     "./gui-experimental": "./dist/gui-experimental.cjs"
   },
   "scripts": {
-    "build": "vite build",
+    "build": "npm run build:server && npm run build:gui",
     "dev": "vite build --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:server": "tsc -p tsconfig.server.json",
+    "build:gui": "vite build",
+    "test": "npm run build && node PromptEnhacerProject/test/test-build-prompt.cjs && node PromptEnhacerProject/test/test-language-guard.cjs"
   },
   "dependencies": {
     "@opencode/plugin": "2.3.0"
@@ -29,5 +34,10 @@
   },
   "allowScripts": {
     "esbuild@0.28.2": true
-  }
+  },
+  "files": [
+    "dist",
+    "src",
+    "README.md"
+  ]
 }
