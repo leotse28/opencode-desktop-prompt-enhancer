@@ -2,18 +2,20 @@
 
 [English](README.md) | [简体中文](README.zh.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md)
 
-Plugin GUI pour OpenCode **Desktop** (canal expérimental) et garde d'exécution côté serveur. Il réécrit le brouillon du composer de la session avec le **modèle courant** pour en faire un prompt plus clair et exécutable, et empêche les agents de redécider sans cesse la langue de raisonnement.
+Plugin GUI pour OpenCode **Desktop** (canal expérimental) et garde d'exécution côté serveur. Il réécrit le brouillon du composer de la session avec le **modèle courant** pour en faire un prompt plus clair et exécutable, en deux styles — une instruction en quatre sections ou une version guidée en cinq — et empêche les agents de redécider sans cesse la langue de raisonnement.
 
 ## Ce que fait le plugin
 
 - **Enhance** — la commande `/enhance` ou la pastille **Enhance** au-dessus du composer. Lit le brouillon courant en texte brut (les mentions `@text` sont lues, les pièces jointes non), le réécrit avec le modèle courant du composer et écrit le résultat **directement dans le composer**. Aucun aperçu ni boîte de confirmation.
-- **Sortie fixe en quatre sections** — la réécriture utilise toujours `## Goal`, `## Context`, `## Constraints` et `## Output Requirements`, dans cet ordre, pour que les agents en aval puissent l'analyser.
-- **Undo** — l'action du toast, la pastille **Undo** ou `/enhance-undo` restaurent le brouillon d'avant la dernière amélioration. Seule la plus récente est conservée ; elle est effacée au rechargement du plugin.
-- **Liaison à la session et livraison entre sessions** — une exécution appartient à la session où elle a commencé. Si vous changez de session pendant que le modèle travaille, le résultat est mis en attente en mémoire pour cette session et réécrit automatiquement dans le composer à votre retour. Il n'atterrit jamais dans le brouillon d'une autre session ; Undo vérifie aussi la session.
-- **État d'exécution par session** — seule la session en cours d'amélioration voit sa commande et sa pastille désactivées ; les autres restent utilisables.
-- **Contrôle de la langue** — la langue de sortie suit le brouillon par défaut ; le chinois ou l'anglais peuvent être choisis dans le stockage global du plugin.
+- **Enhance 2 (guidé)** — la commande `/enhance2` ou la pastille **Enhance 2**. La réécriture utilise cinq sections — `## Goal`, `## Context`, `## Done Looks Like`, `## Avoid`, `## Check Your Work` — et se termine par une ligne demandant à l'agent cible jusqu'à cinq questions de clarification avant de commencer.
+- **Sortie en sections fixes** — le style classique utilise toujours `## Goal`, `## Context`, `## Constraints` et `## Output Requirements`, dans cet ordre, pour que les agents en aval puissent l'analyser.
+- **Undo** — l'action du toast, la pastille **Undo** ou `/enhance-undo` restaurent le brouillon d'avant la dernière amélioration. La plus récente est conservée par session ; elle est effacée au rechargement du plugin.
+- **Liaison à la session et livraison entre sessions** — une exécution appartient à la session où elle a commencé. Si vous changez de session pendant que le modèle travaille, le résultat est mis en attente en mémoire pour cette session et réécrit automatiquement dans le composer à votre retour. Il n'atterrit jamais dans le brouillon d'une autre session ; Undo est aussi conservé par session.
+- **État d'exécution par session** — seule la session en cours d'amélioration voit ses commandes et pastilles désactivées ; les autres restent utilisables.
+- **Contrôle de la langue** — la langue de sortie suit le brouillon par défaut ; `/enhance-lang auto|zh|en` la choisit et le choix est conservé.
+- **Préparation du modèle** — attend brièvement le catalogue de modèles du composer au premier usage et réessaie quelques fois une réponse « Model not found » pendant que le catalogue du serveur se stabilise.
 - **Garde de langue de raisonnement côté serveur** — ajoute une instruction de niveau system à chaque requête de la boucle de l'agent (agents principaux, sous-agents et continuations d'outils). Les parties system existantes sont conservées et l'ajout est idempotent.
-- **Raisons d'échec concrètes** — en cas d'échec, le toast affiche la cause sous-jacente (par exemple `UnexpectedStatus: 502`) au lieu d'échouer silencieusement.
+- **Raisons d'échec concrètes** — en cas d'échec, le toast affiche la cause sous-jacente (par exemple `UnexpectedStatus: 502`) ; les échecs de connexion et de passerelle sont expliqués en langage clair, l'erreur brute restant en détail.
 - **N'envoie jamais** — le prompt reste dans le composer pour que vous le relisiez et l'envoyiez.
 
 ## Prérequis
@@ -65,10 +67,13 @@ Les chemins relatifs sont résolus par rapport au dossier du fichier de configur
 
 | Déclencheur | Effet |
 |---|---|
-| `/enhance` | Réécrit le brouillon courant |
+| `/enhance` | Réécrit le brouillon courant (quatre sections) |
 | Pastille **Enhance** | Identique à `/enhance` ; le libellé devient « Enhancing… » pendant l'exécution |
+| `/enhance2` | Réécrit le brouillon courant avec le style guidé en cinq sections |
+| Pastille **Enhance 2** | Identique à `/enhance2` ; le libellé devient « Enhancing… » pendant l'exécution |
 | `/enhance-undo` | Restaure le brouillon d'avant la dernière amélioration |
 | Pastille **Undo** | Identique à `/enhance-undo` |
+| `/enhance-lang auto\|zh\|en` | Choisit la langue du prompt réécrit et la conserve |
 | Action « Undo » du toast | Restaure après un remplacement réussi |
 
 Un brouillon vide affiche un conseil plutôt qu'une erreur. Si aucun modèle ne peut être déterminé, ou si le modèle ne renvoie aucun texte exploitable, le brouillon reste intact et un toast en explique la raison.
@@ -86,6 +91,7 @@ Un brouillon vide affiche un conseil plutôt qu'une erreur. Si aucun modèle ne 
 
 | Version | Points clés |
 |---|---|
+| v0.5.0 | Style guidé Enhance 2 ; `/enhance-lang` ; attente du catalogue de modèles et nouvelle tentative sur « Model not found » ; Undo conservé par session ; échecs de connexion et de passerelle expliqués en langage clair ; confirmation d'écriture |
 | v0.4.0 | Garde de langue côté serveur : un hook `context` ajoute une instruction system de résolution de langue pour les agents principaux, les sous-agents et les continuations d'outils |
 | v0.3.1 | Remplacement entièrement automatique : suppression de la boîte d'aperçu, le résultat est écrit directement dans le composer |
 | v0.3.0 | Livraison entre sessions : en cas de changement de session pendant l'amélioration, le résultat est mis en attente et réécrit au retour |
@@ -105,8 +111,8 @@ Supprimez l'entrée du tableau `plugins` dans `opencode.json` et supprimez le do
 
 ## État (mode honnête)
 
-- Le 2026-12-05, les trois scripts de test principaux passent sur le `dist/` compilé : `test-build-prompt.cjs` (17 assertions), `test-language-guard.cjs` (7 assertions) et `test-undo-action.cjs` (5 assertions) — 29 assertions, 0 échec.
-- L'arbre actuel isole l'état d'exécution par session et décide Undo via la fonction pure `undoAction` ; les deux sont couverts par les assertions ci-dessus.
+- Le 2026-12-05, les trois scripts de test principaux passent sur le `dist/` compilé : `test-build-prompt.cjs` (32 assertions), `test-language-guard.cjs` (7 assertions) et `test-undo-action.cjs` (4 assertions) — 43 assertions, 0 échec.
+- L'arbre actuel isole l'état d'exécution par session, conserve Undo par session et sépare les décisions pures dans `undoAction`, `networkCause`, `statusOf`, `gatewayCause` et `responseText` ; toutes sont couvertes par les assertions ci-dessus.
 - Les journaux de Desktop CLI 2.4.3 montrent le chargement de `dist/server.js` et de `dist/gui-experimental.cjs`. Aucune capture au niveau de la requête réelle de la garde injectée n'a été réalisée.
 - Le rendu réel dans Desktop, les toasts, les appels au modèle et la livraison entre sessions ne sont **pas testés par machine** — il n'existe pas d'automatisation GUI ; une acceptation manuelle est nécessaire.
 - L'espace de test `PromptEnhacerProject/` figure dans `.gitignore` ; un clone neuf ne contient donc pas les scripts de test et `npm test` ne peut pas s'exécuter avant leur ajout.

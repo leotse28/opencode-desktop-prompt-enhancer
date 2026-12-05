@@ -2,18 +2,20 @@
 
 [English](README.md) | [简体中文](README.zh.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md)
 
-Plugin GUI para OpenCode **Desktop** (canal experimental) y una guarda de tiempo de ejecución en el servidor. Reescribe el borrador del composer de la sesión con el **modelo actual** para convertirlo en un prompt más claro y ejecutable, y evita que los agentes vuelvan a decidir el idioma de razonamiento.
+Plugin GUI para OpenCode **Desktop** (canal experimental) y una guarda de tiempo de ejecución en el servidor. Reescribe el borrador del composer de la sesión con el **modelo actual** para convertirlo en un prompt más claro y ejecutable, en dos estilos —una instrucción de cuatro secciones o una guiada de cinco— y evita que los agentes vuelvan a decidir el idioma de razonamiento.
 
 ## Qué hace
 
 - **Enhance** — el comando `/enhance` o la píldora **Enhance** situada encima del composer. Lee el borrador actual como texto plano (las menciones `@text` se leen; los adjuntos no), lo reescribe con el modelo actual del composer y escribe el resultado **directamente en el composer**. No hay vista previa ni diálogo de confirmación.
-- **Salida fija de cuatro secciones** — la reescritura siempre usa `## Goal`, `## Context`, `## Constraints` y `## Output Requirements`, en ese orden, para que los agentes posteriores puedan analizarla.
-- **Undo** — la acción del toast, la píldora **Undo** o `/enhance-undo` restauran el borrador anterior a la mejora. Solo se conserva la mejora más reciente; se borra al recargar el plugin.
-- **Vinculación a la sesión y entrega entre sesiones** — cada ejecución pertenece a la sesión en la que empezó. Si se cambia de sesión mientras el modelo trabaja, el resultado se guarda en memoria para esa sesión y se escribe automáticamente en el composer al volver. Nunca cae en el borrador de otra sesión; Undo también valida la sesión.
-- **Estado de ejecución por sesión** — solo la sesión que está mejorando tiene su comando y su píldora deshabilitados; las demás siguen disponibles.
-- **Control de idioma** — el idioma de salida sigue al borrador por defecto; se puede elegir chino o inglés en el almacén global del plugin.
+- **Enhance 2 (guiado)** — el comando `/enhance2` o la píldora **Enhance 2**. La reescritura usa cinco secciones — `## Goal`, `## Context`, `## Done Looks Like`, `## Avoid`, `## Check Your Work` — y termina con una línea que pide al agente destinatario hasta cinco preguntas de aclaración antes de empezar.
+- **Salida por secciones fijas** — el estilo clásico siempre usa `## Goal`, `## Context`, `## Constraints` y `## Output Requirements`, en ese orden, para que los agentes posteriores puedan analizarla.
+- **Undo** — la acción del toast, la píldora **Undo** o `/enhance-undo` restauran el borrador anterior a la mejora. Se conserva la mejora más reciente por sesión; se borra al recargar el plugin.
+- **Vinculación a la sesión y entrega entre sesiones** — cada ejecución pertenece a la sesión en la que empezó. Si se cambia de sesión mientras el modelo trabaja, el resultado se guarda en memoria para esa sesión y se escribe automáticamente en el composer al volver. Nunca cae en el borrador de otra sesión; Undo también se guarda por sesión.
+- **Estado de ejecución por sesión** — solo la sesión que está mejorando tiene sus comandos y píldoras deshabilitados; las demás siguen disponibles.
+- **Control de idioma** — el idioma de salida sigue al borrador por defecto; `/enhance-lang auto|zh|en` lo elige y la elección se guarda.
+- **Preparación del modelo** — espera brevemente el catálogo de modelos del composer en el primer uso y reintenta unas cuantas veces una respuesta "Model not found" mientras se estabiliza el catálogo del servidor.
 - **Guarda de idioma de razonamiento en el servidor** — añade una instrucción de nivel system a cada petición del bucle del agente (agentes principales, subagentes y continuaciones de herramientas). Conserva las partes system existentes y la adición es idempotente.
-- **Motivos de fallo concretos** — si la ejecución falla, el toast muestra la causa subyacente (por ejemplo `UnexpectedStatus: 502`) en lugar de fallar en silencio.
+- **Motivos de fallo concretos** — si la ejecución falla, el toast muestra la causa subyacente (por ejemplo `UnexpectedStatus: 502`); los fallos de conexión y de pasarela se explican en lenguaje llano y el error original se conserva como detalle.
 - **Nunca envía** — el prompt permanece en el composer para que lo revises y lo envíes.
 
 ## Requisitos
@@ -65,10 +67,13 @@ Las rutas relativas se resuelven respecto al directorio del archivo de configura
 
 | Disparador | Qué hace |
 |---|---|
-| `/enhance` | Reescribe el borrador actual |
+| `/enhance` | Reescribe el borrador actual (cuatro secciones) |
 | Píldora **Enhance** | Igual que `/enhance`; la etiqueta pasa a "Enhancing…" mientras la ejecución está en curso |
+| `/enhance2` | Reescribe el borrador actual con el estilo guiado de cinco secciones |
+| Píldora **Enhance 2** | Igual que `/enhance2`; la etiqueta pasa a "Enhancing…" mientras la ejecución está en curso |
 | `/enhance-undo` | Restaura el borrador anterior a la última mejora |
 | Píldora **Undo** | Igual que `/enhance-undo` |
+| `/enhance-lang auto\|zh\|en` | Elige el idioma del prompt reescrito y lo recuerda |
 | Acción "Undo" del toast | Restaura tras un reemplazo correcto |
 
 Un borrador vacío muestra una guía en lugar de un error. Si no se puede resolver un modelo, o el modelo no devuelve texto utilizable, el borrador queda intacto y un toast explica el motivo.
@@ -86,6 +91,7 @@ Un borrador vacío muestra una guía en lugar de un error. Si no se puede resolv
 
 | Versión | Aspectos destacados |
 |---|---|
+| v0.5.0 | Estilo guiado Enhance 2; `/enhance-lang`; espera el catálogo de modelos y reintenta "Model not found"; Undo por sesión; fallos de conexión y pasarela explicados en lenguaje llano; confirmación de escritura |
 | v0.4.0 | Guarda de idioma en el servidor: un hook `context` añade una instrucción de nivel system de resolución de idioma para agentes principales, subagentes y continuaciones de herramientas |
 | v0.3.1 | Reemplazo totalmente automático: se elimina el diálogo de vista previa y el resultado se escribe directamente en el composer |
 | v0.3.0 | Entrega entre sesiones: si se cambia de sesión durante la mejora, el resultado se guarda y se escribe al volver |
@@ -105,8 +111,8 @@ Elimina la entrada del array `plugins` en `opencode.json` y borra el directorio.
 
 ## Estado (modo honesto)
 
-- El 2026-12-05 los tres scripts de prueba principales pasan contra el `dist/` compilado: `test-build-prompt.cjs` (17 aserciones), `test-language-guard.cjs` (7 aserciones) y `test-undo-action.cjs` (5 aserciones): 29 aserciones, 0 fallos.
-- El árbol actual aísla el estado de ejecución por sesión y decide Undo mediante la función pura `undoAction`; ambas cosas están cubiertas por las aserciones anteriores.
+- El 2026-12-05 los tres scripts de prueba principales pasan contra el `dist/` compilado: `test-build-prompt.cjs` (32 aserciones), `test-language-guard.cjs` (7 aserciones) y `test-undo-action.cjs` (4 aserciones): 43 aserciones, 0 fallos.
+- El árbol actual aísla el estado de ejecución por sesión, guarda Undo por sesión y separa las decisiones puras en `undoAction`, `networkCause`, `statusOf`, `gatewayCause` y `responseText`; todas están cubiertas por las aserciones anteriores.
 - Los registros de Desktop CLI 2.4.3 muestran que tanto `dist/server.js` como `dist/gui-experimental.cjs` se cargan. No se realizó una captura a nivel de petición real de la guarda inyectada.
 - La representación real en Desktop, los toasts, las llamadas al modelo y la entrega entre sesiones **no están probados por máquina** — no hay automatización de GUI; requieren aceptación manual.
 - El espacio de pruebas `PromptEnhacerProject/` figura en `.gitignore`, así que un clon nuevo no contiene los scripts de prueba y `npm test` no puede ejecutarse hasta añadirlos.

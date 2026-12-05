@@ -1,6 +1,6 @@
 {
   "name": "opencode-desktop-prompt-enhancer",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "OpenCode Desktop GUI prompt enhancer plus a server-side language-resolution guard for primary agents and subagents.",
   "keywords": [
@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "build:server": "tsc -p tsconfig.server.json",
     "build:gui": "vite build",
-    "test": "npm run build && node PromptEnhacerProject/test/test-build-prompt.cjs && node PromptEnhacerProject/test/test-language-guard.cjs"
+    "test": "npm run build && node PromptEnhacerProject/test/test-build-prompt.cjs && node PromptEnhacerProject/test/test-language-guard.cjs && node PromptEnhacerProject/test/test-undo-action.cjs && node PromptEnhacerProject/test/test-rune-undo-action.cjs && node PromptEnhacerProject/test/test-rune-busy-isolation.cjs && node PromptEnhacerProject/test/test-rune-undo-session.cjs && node PromptEnhacerProject/test/test-rune-delivery.cjs && node PromptEnhacerProject/test/test-rune-delivery-race.cjs && node PromptEnhacerProject/test/test-rune-network-errors.cjs && node PromptEnhacerProject/test/test-rune-first-click.cjs && node PromptEnhacerProject/test/test-rune-model-retry.cjs && node PromptEnhacerProject/test/test-rune-two-modes.cjs"
   },
   "dependencies": {
     "@opencode/plugin": "2.3.0"

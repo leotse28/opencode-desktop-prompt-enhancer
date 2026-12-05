@@ -2,18 +2,20 @@
 
 [English](README.md) | [简体中文](README.zh.md) | [日本語](README.ja.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Français](README.fr.md)
 
-OpenCode **Desktop** GUI plugin (experimental channel) plus a server-side runtime guard. It rewrites the draft in the session composer into a clearer, more actionable prompt using the **current model**, and stops agent reasoning-language selection from being re-litigated.
+OpenCode **Desktop** GUI plugin (experimental channel) plus a server-side runtime guard. It rewrites the draft in the session composer into a clearer, more actionable prompt using the **current model** — in two styles, a four-section instruction or a guided five-section one — and stops agent reasoning-language selection from being re-litigated.
 
 ## What it does
 
 - **Enhance** — `/enhance` or the **Enhance** pill above the composer. Reads the current draft as plain text (`@text` mentions are read; attachments are not), rewrites it with the composer's current model, and writes the result straight back into the composer. No preview or confirmation dialog.
-- **Fixed four-section output** — the rewrite always uses `## Goal`, `## Context`, `## Constraints`, `## Output Requirements`, in that order, so downstream agents can parse it.
-- **Undo** — the toast action, the **Undo** pill, or `/enhance-undo` restores the pre-enhancement draft. Most recent enhancement only; cleared on plugin reload.
-- **Session binding and cross-session delivery** — a run belongs to the session it started in. If you switch away while the model runs, the result is parked in memory for that session and written into the composer automatically when you return. It never lands in another session's draft; undo validates the session too.
-- **Per-session in-flight state** — only the session that is enhancing has its command and pill disabled; other sessions stay usable.
-- **Language control** — output language follows the draft by default; Chinese or English can be selected in the plugin's global store.
+- **Enhance 2 (guided)** — `/enhance2` or the **Enhance 2** pill. The rewrite uses five sections — `## Goal`, `## Context`, `## Done Looks Like`, `## Avoid`, `## Check Your Work` — and ends with a line asking the target agent to put up to five clarifying questions before starting.
+- **Fixed section output** — the classic style always uses `## Goal`, `## Context`, `## Constraints`, `## Output Requirements`, in that order, so downstream agents can parse it.
+- **Undo** — the toast action, the **Undo** pill, or `/enhance-undo` restores the pre-enhancement draft. Most recent enhancement per session; cleared on plugin reload.
+- **Session binding and cross-session delivery** — a run belongs to the session it started in. If you switch away while the model runs, the result is parked in memory for that session and written into the composer automatically when you return. It never lands in another session's draft; undo is kept per session too.
+- **Per-session in-flight state** — only the session that is enhancing has its commands and pills disabled; other sessions stay usable.
+- **Language control** — output language follows the draft by default; `/enhance-lang auto|zh|en` selects it, and the choice is persisted.
+- **Model readiness** — waits briefly for the composer's model catalog on first use, and retries a "Model not found" answer a few times while the server catalog settles.
 - **Server-side reasoning-language guard** — appends one system-level instruction to every agent-loop request (primary agents, subagents, tool continuations). Existing system parts are preserved and the append is idempotent.
-- **Concrete failure reasons** — a failed run shows the underlying reason (for example `UnexpectedStatus: 502`) in the toast instead of failing silently.
+- **Concrete failure reasons** — a failed run shows the underlying reason (for example `UnexpectedStatus: 502`) in the toast; connection-level and gateway failures are named in plain language with the raw error kept as detail.
 - **Never sends** — the prompt stays in the composer for you to review and send.
 
 ## Requirements
@@ -65,10 +67,13 @@ Relative paths resolve against the config file's directory; absolute paths are u
 
 | Trigger | What it does |
 |---|---|
-| `/enhance` | Rewrite the current draft |
+| `/enhance` | Rewrite the current draft (four sections) |
 | **Enhance** pill | Same as `/enhance`; the label becomes "Enhancing…" while the run is in flight |
+| `/enhance2` | Rewrite the current draft in the guided five-section style |
+| **Enhance 2** pill | Same as `/enhance2`; the label becomes "Enhancing…" while the run is in flight |
 | `/enhance-undo` | Restore the draft from before the last enhancement |
 | **Undo** pill | Same as `/enhance-undo` |
+| `/enhance-lang auto\|zh\|en` | Choose the rewritten prompt's language and remember it |
 | Toast "Undo" action | Restore after a successful replacement |
 
 An empty draft shows guidance instead of an error. If no model can be resolved, or the model returns no usable text, the draft is left untouched and a toast explains why.
@@ -86,6 +91,7 @@ An empty draft shows guidance instead of an error. If no model can be resolved, 
 
 | Version | Highlights |
 |---|---|
+| v0.5.0 | Enhance 2 guided style; `/enhance-lang`; waits for the model catalog and retries "Model not found"; undo kept per session; connection and gateway failures named in plain language; write confirmation |
 | v0.4.0 | Server-side language guard: a `context` hook appends a system-level language-resolution instruction for primary agents, subagents and tool continuations |
 | v0.3.1 | Fully automatic replacement: preview dialog removed, result written straight into the composer |
 | v0.3.0 | Cross-session delivery: switch away mid-enhancement, the result is parked and written back on return |
@@ -105,8 +111,8 @@ Remove the entry from the `plugins` array in `opencode.json` and delete the dire
 
 ## Status (honest mode)
 
-- On 2026-12-05 the three core test scripts pass against the built `dist/`: `test-build-prompt.cjs` (17 assertions), `test-language-guard.cjs` (7 assertions), `test-undo-action.cjs` (5 assertions) — 29 assertions, 0 failures.
-- The current tree isolates in-flight state per session and routes undo through a pure `undoAction` decision; both are covered by the assertions above.
+- On 2026-12-05 the three core test scripts pass against the built `dist/`: `test-build-prompt.cjs` (32 assertions), `test-language-guard.cjs` (7 assertions), `test-undo-action.cjs` (4 assertions) — 43 assertions, 0 failures.
+- The current tree isolates in-flight state per session, keeps undo per session, and routes the pure decisions through `undoAction`, `networkCause`, `statusOf`, `gatewayCause` and `responseText`; all are covered by the assertions above.
 - Desktop CLI 2.4.3 logs show both `dist/server.js` and `dist/gui-experimental.cjs` loading. A live request-level capture of the injected guard was not performed.
 - Real Desktop rendering, toasts, model calls and cross-session delivery are **not machine-tested** — there is no GUI automation; they need manual acceptance.
 - The test workspace `PromptEnhacerProject/` is listed in `.gitignore`, so a fresh clone does not contain the test scripts and `npm test` cannot run until they are added.
